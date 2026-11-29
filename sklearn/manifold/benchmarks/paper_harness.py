@@ -47,6 +47,10 @@ from bench_utils import (  # noqa: E402
 )
 
 from sklearn.manifold import MDS  # noqa: E402
+from sklearn.manifold._pivot_mds import (  # noqa: E402
+    _select_pivots_maxmin,
+    pivot_mds,
+)
 from sklearn.manifold._sgd_mds import SGDMDS  # noqa: E402
 from sklearn.manifold._squad_mds import squad_mds  # noqa: E402
 
@@ -283,6 +287,27 @@ def fit_efs(X, params: Dict, seed: int) -> Dict[str, Any]:
                 snapshots=rec.snapshots, n_iter_run=int(n_iter))
 
 
+def fit_pivot(X, params: Dict, seed: int) -> Dict[str, Any]:
+    """Pivot MDS (Brandes & Pich, 2007): greedy MaxMin selection of
+    ``n_pivots`` pivots, then one SVD of the double-centred N x k matrix.
+    Selection is part of the method's cost, so it is timed; the split goes to
+    the history. The method is one-shot, so its only snapshot is the result,
+    and its stress is only comparable at the optimal scale (``stress_scaled``).
+    The seed draws the first pivot as in Experiment L."""
+    X = np.ascontiguousarray(X, dtype=np.float64)
+    rng = np.random.RandomState(seed)
+    with threadpool_limits(1):
+        t0 = perf_counter()
+        pivots = _select_pivots_maxmin(X, params["n_pivots"], rng)
+        t1 = perf_counter()
+        embedding, _ = pivot_mds(X, pivots, n_components=2)
+        t2 = perf_counter()
+    return dict(embedding=embedding, time_fit=t2 - t0, time_snapshots=0.0,
+                steps=[1], times=[t2 - t0], snapshots=[embedding], n_iter_run=1,
+                history_extra=dict(time_pivot_selection=t1 - t0,
+                                   time_spectral=t2 - t1))
+
+
 def seed_major(arms):
     """Yield (config id, algo, parameters, seed) seed by seed, every arm per seed.
 
@@ -310,6 +335,10 @@ def run_fit(algo: str, X, params: Dict, seed: int) -> Tuple[Dict, Dict]:
     if algo == "efs":
         return fit_efs(X, params, seed), dict(n_iter=params["max_iter"],
                                               lr=params["learning_rate"])
+    if algo == "pivot":
+        # k is the pivot count here, not updates per point.
+        return fit_pivot(X, params, seed), dict(k=params["n_pivots"],
+                                                init="maxmin")
     return fit_squad(X, params, seed), dict(params)
 
 
@@ -390,7 +419,8 @@ def score_history(fit: Dict, scorer) -> Dict[str, Any]:
     return dict(step=fit["steps"], time=fit["times"],
                 stress_raw=[float(s[0]) for s in scores],
                 stress_scaled=[float(s[1]) for s in scores],
-                estimated=bool(scorer.estimated))
+                estimated=bool(scorer.estimated),
+                **fit.get("history_extra", {}))
 
 
 def exact_final_scores(X, embeddings: List[np.ndarray]):
