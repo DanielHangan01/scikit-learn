@@ -25,6 +25,9 @@ which writes these tables to `results_paper/analysis_r/comparison.md`.
   and on 8 ("8t"). Its result doesn't depend on the thread count (the 1t and 8t
   embeddings are bit-identical), so each table has one EFS stress column.
 - **Machine:** one COMA node type (AMD EPYC 9555), the same as Experiments O and P.
+- **Epoch control (§3):** full SGDMDS at 30, 60, 120 and 200 epochs on the small
+  suite, 10 seeds, one thread, run on the same node type after the main runs. Its
+  30-epoch arm reproduces Experiment O's full SGDMDS to within 2·10⁻¹⁵.
 
 ## Columns
 
@@ -164,3 +167,64 @@ which writes these tables to `results_paper/analysis_r/comparison.md`.
   18 of 30 rungs, more often as N grows: 3 of 8 at 10k, 6 of 8 at 20k, 5 of 7 at
   35k and 4 of 7 at 50k. Always on feynman_iii_15_12 and mnist_digits (0.25–0.77),
   never on cifar10_raw and fashion_mnist_full (1.19–1.83).
+
+## 3. Is EFS's lower stress the extra iterations?
+
+EFS runs a median 110 iterations (80–130) before its early stop, against our
+30 epochs. To test whether that explains its lower stress, full SGDMDS was rerun
+at 60, 120 and 200 epochs on the small suite. SGDMDS has no early stop: it runs
+exactly the given number of epochs, and its learning-rate schedule stretches to
+fit (the hybrid switch sits at half of them). So each epoch count is its own
+configuration, not a longer run of the 30-epoch one.
+
+**Table 3. Full SGDMDS at 30–200 epochs vs full EFS: small suite**
+
+| dataset | N | EFS stress | 30 epochs / EFS stress | 60 epochs / EFS stress | 120 epochs / EFS stress | 200 epochs / EFS stress | 30 epochs time | 60 epochs time | 120 epochs time | 200 epochs time | EFS 1t time | EFS 8t time |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| seismic | 646 | 4.026e+05 | 1.007 | 1.003 | 1.000 | 1.000 | 0.15 s | 0.29 s | 0.57 s | 0.96 s | 3.45 s | 0.81 s |
+| svhn | 732 | 1.865e+07 | 1.030 | 1.012 | 1.007 | 0.998 | 0.19 s | 0.37 s | 0.73 s | 1.21 s | 5.20 s | 1.22 s |
+| har | 735 | 1.256e+07 | 1.018 | 1.005 | 1.001 | 0.999 | 0.19 s | 0.37 s | 0.73 s | 1.22 s | 3.75 s | 0.83 s |
+| sms | 835 | 4.095e+07 | 1.003 | 1.001 | 0.998 | 0.997 | 0.26 s | 0.52 s | 1.03 s | 1.73 s | 5.00 s | 1.11 s |
+| fmd | 997 | 1.674e+08 | 1.004 | 1.002 | 0.994 | 0.992 | 0.41 s | 0.78 s | 1.52 s | 2.53 s | 7.36 s | 1.60 s |
+| cnae9 | 1,080 | 7.258e+07 | 1.004 | 1.001 | 0.998 | 0.995 | 0.48 s | 0.92 s | 1.84 s | 3.02 s | 11.6 s | 2.47 s |
+| coil20 | 1,440 | 7.105e+07 | 1.004 | 1.001 | 1.000 | 1.000 | 1.02 s | 2.00 s | 3.97 s | 6.61 s | 20.1 s | 4.06 s |
+| secom | 1,567 | 1.124e+08 | 1.007 | 1.000 | 0.996 | 0.995 | 1.26 s | 2.47 s | 4.95 s | 8.19 s | 19.1 s | 3.77 s |
+| bank | 2,059 | 2.804e+07 | 1.002 | 1.000 | 0.998 | 0.999 | 2.40 s | 4.61 s | 9.10 s | 15.1 s | 33.2 s | 5.81 s |
+| sentiment | 2,748 | 1.875e+08 | 1.012 | 1.007 | 1.000 | 0.996 | 5.76 s | 11.3 s | 22.4 s | 37.4 s | 72.4 s | 12.6 s |
+| fashion_mnist | 3,000 | 4.633e+08 | 1.000 | 1.000 | 1.000 | 1.000 | 8.52 s | 16.9 s | 33.7 s | 56.0 s | 93.3 s | 16.3 s |
+| hiva | 3,076 | 1.7e+09 | 1.003 | 1.000 | 0.999 | 0.999 | 9.31 s | 18.4 s | 36.6 s | 60.9 s | 107 s | 19.4 s |
+| hatespeech | 3,221 | 1.229e+08 | 1.013 | 1.002 | 0.996 | 0.995 | 11.0 s | 21.3 s | 42.7 s | 71.0 s | 98.6 s | 16.1 s |
+| cifar10 | 3,250 | 7.799e+08 | 1.000 | 1.000 | 1.000 | 1.000 | 11.1 s | 22.1 s | 44.0 s | 73.1 s | 122 s | 20.6 s |
+| imdb | 3,250 | 1.199e+09 | 1.001 | 1.001 | 1.001 | 1.000 | 11.2 s | 22.2 s | 44.4 s | 73.8 s | 125 s | 20.7 s |
+| spambase | 4,601 | 6.778e+07 | 1.001 | 1.000 | 0.998 | 0.998 | 28.4 s | 56.6 s | 113 s | 188 s | 258 s | 38.7 s |
+| epileptic | 5,750 | 2.02e+08 | 1.002 | 1.000 | 0.998 | 0.998 | 49.0 s | 97.8 s | 195 s | 325 s | 449 s | 68.3 s |
+
+Columns: **EFS stress** is full EFS's mean stress, as in Table 1a. **n epochs / EFS
+stress** is full SGDMDS's mean stress at n epochs divided by EFS's: **below 1,
+ours is lower**. **n epochs time** is full SGDMDS's mean single-thread time at n
+epochs. **EFS 1t time** and **EFS 8t time** are as in Table 1a.
+
+Summary over the 17 datasets (medians; times relative to EFS's):
+
+| our epochs | stress ÷ EFS (range) | lower than EFS on | time ÷ EFS 1t | time ÷ EFS 8t |
+|--:|--:|--:|--:|--:|
+| 30 | 1.0037 (1.000–1.030) | 0/17 | 0.07 | 0.41 |
+| 60 | 1.0008 (1.000–1.012) | 4/17 | 0.14 | 0.79 (0.30–1.46) |
+| 120 | 0.9993 (0.994–1.007) | 13/17 | 0.27 | 1.57 |
+| 200 | 0.9981 (0.992–1.000) | 15/17 | 0.46 | 2.60 |
+
+- **The gap is the iteration count.** At 120 epochs, close to EFS's 110
+  iterations, our stress is a median 0.07% lower than EFS's and lower on 13 of 17
+  datasets. At 200 epochs it is at or below EFS's on all 17, a median 0.19% lower
+  (Wilcoxon over datasets, p = 1·10⁻⁴).
+- **At equal iterations we are about 3.7× faster per thread:** 120 epochs take
+  0.27× EFS's single-thread time. EFS on 8 threads is faster than our 120 epochs
+  on one (1.57×).
+- **The cheapest match is 60 epochs:** within 0.1% of EFS on most datasets (at
+  most 1.2%, svhn), at 0.14× EFS's single-thread time, and faster than EFS on 8
+  threads on most datasets. On the largest ones (hatespeech, spambase,
+  epileptic) EFS on 8 threads is 1.3–1.5× faster.
+- **Time grows linearly with epochs:** 60, 120 and 200 epochs take 1.96×, 3.91×
+  and 6.50× the 30-epoch time.
+- Only full SGDMDS was rerun. Blocked SGDMDS already has lower stress than s-EFS
+  at 30 epochs, against s-EFS's median 48 iterations.
